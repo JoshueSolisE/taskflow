@@ -7,6 +7,7 @@ import {
     updateProject,
 } from '../services/api'
 import type { Project } from '../types/task'
+import Modal from '../components/Modal'
 
 export default function ProjectsPages() {
     const [projects, setProjects] = useState<Project[]>([])
@@ -21,6 +22,14 @@ export default function ProjectsPages() {
 
     const [error, setError] = useState<string | null>(null)
     const [success, setSuccess] = useState<string | null>(null)
+
+    const [initialFormValues, setInitialFormValues] = useState({
+        name: '',
+        description: '',
+    })
+    const [showDiscardConfirmation, setShowDiscardConfirmation] = useState(false)
+
+    const [projectToDelete, setProjectToDelete] = useState<Project| null>(null)
 
     async function loadProjects() {
         try {
@@ -61,6 +70,11 @@ export default function ProjectsPages() {
         setEditingProject(null)
         setName('')
         setDescription('')
+        setInitialFormValues({
+            name: '',
+            description: '',
+        })
+        setShowDiscardConfirmation(false)
         setError(null)
         setSuccess(null)
         setShowForm(true)
@@ -70,6 +84,11 @@ export default function ProjectsPages() {
         setEditingProject(project)
         setName(project.name)
         setDescription(project.description ?? '')
+        setInitialFormValues({
+            name: project.name,
+            description: project.description ?? '',
+        })
+        setShowDiscardConfirmation(false)
         setError(null)
         setSuccess(null)
         setShowForm(true)
@@ -77,9 +96,14 @@ export default function ProjectsPages() {
 
     function closeForm() {
         setShowForm(false)
+        setShowDiscardConfirmation(false)
         setEditingProject(null)
         setName('')
         setDescription('')
+        setInitialFormValues({
+            name: '',
+            description: '',
+        })
     }
 
     async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -125,33 +149,49 @@ export default function ProjectsPages() {
     }
     
     async function handleDelete(project: Project) {
-        const confirmed = window.confirm(
-            `Arew you sure that you want to delete this project: "${project.name}"?`,
-        )
-
-        if (!confirmed) {
-            return
-        }
-
         setDeletingId(project.id)
         setError(null)
         setSuccess(null)
 
         try {
             await deleteProject(project.id)
+
             setProjects((current) =>
                 current.filter((item) => item.id !== project.id),
             )
-            setSuccess('Proyecto eliminado correctamente.')
+
+            setSuccess('Project deleted successfully')
+            setProjectToDelete(null)
 
             if (editingProject?.id === project.id) {
                 closeForm()
             }
         } catch {
-            setError('No se pudo eliminar el proyecto.')
+            setError('Failed to delete the project.')
+            setProjectToDelete(null)
         } finally {
             setDeletingId(null)
         }
+    }
+
+    const hasUnsavedChanges = 
+        name !== initialFormValues.name ||
+        description !== initialFormValues.description
+    
+    function requestCloseForm() {
+        if (isSaving) return
+
+        if (hasUnsavedChanges) {
+            setShowDiscardConfirmation(true)
+            return
+        }
+
+        closeForm()
+    }
+
+    function discardFormChanges() {
+        setShowDiscardConfirmation(false)
+        closeForm()
     }
 
     return (
@@ -172,65 +212,137 @@ export default function ProjectsPages() {
                     {error && <p role="alert">{error}</p>}
                     {success && <p role="status">{success}</p>}
 
-                    {showForm && (
-                        <section aria-label="Projects form">
-                            <h2>
-                                {editingProject
+                    <Modal
+                        isOpen={showForm}
+                        onClose={requestCloseForm}
+                        title={
+                            showDiscardConfirmation
+                                ? 'Discard changes?'
+                                : editingProject
                                     ? 'Edit project'
-                                    : 'Create project'}
-                            </h2>
+                                    : 'Create proejct'
+                        }
+                        size='medium'
+                        isDismissible={!isSaving}
+                    >
+                        {showDiscardConfirmation ? (
+                            <div className='form-actions'>
+                                <p>
+                                    You have unsaved changes. Are you sure you want to
+                                    discard them?
+                                </p>
 
-                            <form onSubmit={handleSubmit}>
-                                <div>
-                                    <label htmlFor="project-name">
-                                        Name
-                                    </label>
+                                <button
+                                    type='button'
+                                    onClick={discardFormChanges}
+                                >
+                                    Discard changes
+                                </button>
+
+                                <button
+                                    type='button'
+                                    onClick={() => setShowDiscardConfirmation(false)}
+                                >
+                                    Keep editing
+                                </button>
+                            </div>
+                        ) : (
+                            <form className="modal-form" onSubmit={handleSubmit}>
+                                <div className="task-form-field">
+                                    <label htmlFor="project-name">Name</label>
                                     <input
                                         id="project-name"
-                                        name="name"
                                         value={name}
-                                        onChange={(event) =>
-                                            setName(event.target.value)
-                                        }
+                                        onChange={(event) => setName(event.target.value)}
                                         maxLength={120}
                                         required
                                     />
                                 </div>
 
-                                <div>
+                                <div className="task-form-field">
                                     <label htmlFor="project-description">
                                         Description
                                     </label>
                                     <textarea
                                         id="project-description"
-                                        name="description"
                                         value={description}
                                         onChange={(event) =>
                                             setDescription(event.target.value)
                                         }
                                         maxLength={2000}
-                                        rows={4}
                                     />
                                 </div>
 
-                                <button type="submit" disabled={isSaving}>
-                                    {isSaving
-                                        ? 'Loading...'
-                                        : editingProject
-                                            ? 'Load changes'
-                                            : 'Create project'}
-                                </button>
+                                {error && <p role="alert">{error}</p>}
 
-                                <button 
-                                    type="button"
-                                    onClick={closeForm}
-                                    disabled={isSaving}
-                                >
-                                    Cancel
-                                </button>
+                                <div className="form-actions">
+                                    <button
+                                        type="submit"
+                                        className="action-button action-button--primary"
+                                        disabled={isSaving}>
+                                        {isSaving
+                                            ? 'Saving...'
+                                            : editingProject
+                                                ? 'Save changes'
+                                                : 'Create project'}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        className="action-button action-button--secondary"
+                                        onClick={requestCloseForm}
+                                        disabled={isSaving}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
                             </form>
-                        </section>
-                    )}
+                        )}
+                    </Modal>
+
+                    <Modal
+                        isOpen={projectToDelete !== null}
+                        onClose={() => {
+                            if (deletingId === null) {
+                                setProjectToDelete(null)
+                            }
+                        }}
+                        title='Delete project?'
+                        size='small'
+                        isDismissible={deletingId === null}
+                    >
+                        {projectToDelete && (
+                            <div className='modal-form'>
+                                <p>
+                                    Are you sure you want to delete{' '}
+                                    <strong>{projectToDelete.name}</strong>?
+                                    This action cannot be undone.
+                                </p>
+
+                                <div className='form-actions'>
+                                    <button
+                                        type='button'
+                                        className='action-button action-button--delete'
+                                        onClick={() => void handleDelete(projectToDelete)}
+                                        disabled={deletingId !== null}
+                                    >
+                                        {deletingId === projectToDelete.id
+                                            ? 'Deleting...'
+                                            : 'Delete project'}
+                                    </button>
+
+                                    <button
+                                        type='button'
+                                        className='action-button action-button--secondary'
+                                        onClick={() => setProjectToDelete(null)}
+                                        disabled={deletingId !== null}
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </Modal>
 
                     <section aria-label="Projects list">
                         {isLoading && (
@@ -275,6 +387,7 @@ export default function ProjectsPages() {
                                             <div className="project-card-actions-right">
                                                 <button
                                                     type="button"
+                                                    className='action-button action-button--edit'
                                                     onClick={() =>
                                                         openEditForm(project)
                                                     }
@@ -284,8 +397,9 @@ export default function ProjectsPages() {
 
                                                 <button
                                                     type="button"
+                                                    className='action-button action-button--delete'
                                                     onClick={() =>
-                                                        void handleDelete(project)
+                                                        setProjectToDelete(project)
                                                     }
                                                     disabled={
                                                         deletingId === project.id

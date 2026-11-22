@@ -10,6 +10,7 @@ import {
 import type { CreateTaskInput } from "../services/api"
 import type { Task, Project, TaskStatus, TaskPriority } from '../types/task'
 import DatePicker from '../components/DatePicker.tsx'
+import Modal from '../components/Modal'
 
 type TaskWithProject = Task & {
     projectName: string
@@ -85,6 +86,8 @@ export default function TasksPage() {
 
     const [showForm, setShowForm] = useState(false)
     const [editingTask, setEditingTask] = useState<TaskWithProject | null>(null,)
+    const [taskToDelete, setTaskToDelete] =
+        useState<TaskWithProject | null>(null)
 
     const [projectId, setProjectId] = useState('')
     const [title, setTitle] = useState('')
@@ -157,6 +160,8 @@ export default function TasksPage() {
     }
 
     function openCreateForm() {
+        if (projects.length === 0) return
+
         setError(null)
         setSuccess(null)
         setEditingTask(null)
@@ -232,14 +237,6 @@ export default function TasksPage() {
     }
 
     async function handleDelete(task: TaskWithProject) {
-        if (
-            !window.confirm(
-                `Are you sure you want to delete "${task.title}"? This action cannot be undone.`,
-            )
-        ) {
-            return
-        }
-
         setDeletingTaskId(task.id)
         setError(null)
         setSuccess(null)
@@ -252,7 +249,8 @@ export default function TasksPage() {
             )
 
             if (editingTask?.id === task.id) resetForm()
-
+            
+            setTaskToDelete(null)
             setSuccess('Task deleted successfully.')
         } catch (err: unknown) {
             setError(
@@ -263,6 +261,12 @@ export default function TasksPage() {
         } finally {
             setDeletingTaskId(null)
         }
+    }
+
+    function closeDeleteModal() {
+        if (deletingTaskId !== null) return
+
+        setTaskToDelete(null)
     }
 
     const filteredTasks = useMemo(() => {
@@ -327,7 +331,7 @@ export default function TasksPage() {
                     <article className="stat-card">
                         <span className="stat-heading">Pending</span>
                         <strong className="stat-number">{tasks.filter((task) => task.status === 'TODO').length}</strong>
-                        <span className="stat-caption">Waiting to statrt</span>
+                        <span className="stat-caption">Waiting to start</span>
                     </article>
 
                     <article className="stat-card">
@@ -339,32 +343,36 @@ export default function TasksPage() {
                     <article className="stat-card">
                         <span className="stat-heading">Completed</span>
                         <strong className="stat-number">{tasks.filter((task) => task.status === 'DONE').length}</strong>
-                        <span className="stat-caption">Succesfully finished</span>
+                        <span className="stat-caption">Successfully finished</span>
                     </article>
                 </section>
 
                 {error && <p className="form-error" role="alert">{error}</p>}
                 {success && <p role="status">{success}</p>}
-
-                {showForm && (
-                    <form className="task-form" onSubmit={handleSubmit}>
-                        <h2>{editingTask ? 'Edit Task' : 'Create Task'}</h2>
-
+                
+                <Modal
+                    isOpen={showForm}
+                    onClose={resetForm}
+                    title={editingTask ? 'Edit Task' : 'Create Task'}
+                    size="medium"
+                    isDismissible={!isSaving}
+                >
+                    <form className="modal-form" onSubmit={handleSubmit}>
                         {!editingTask && (
-                            <label>
+                            <label className="task-form-field">
                                 Project
                                 <select
                                     value={projectId}
                                     onChange={(event) => setProjectId(event.target.value)}
                                     required
-                                    >
-                                        <option value=''>Select a project</option>
-                                        {projects.map((project) => (
-                                            <option key={project.id} value={project.id}>
-                                                {project.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                >
+                                    <option value="">Select a project</option>
+                                    {projects.map((project) => (
+                                        <option key={project.id} value={project.id}>
+                                            {project.name}
+                                        </option>
+                                    ))}
+                                </select>
                             </label>
                         )}
 
@@ -374,7 +382,7 @@ export default function TasksPage() {
                             </p>
                         )}
 
-                        <label>
+                        <label className="task-form-field">
                             Title
                             <input
                                 value={title}
@@ -385,7 +393,7 @@ export default function TasksPage() {
                             />
                         </label>
 
-                        <label>
+                        <label className="task-form-field">
                             Description
                             <textarea
                                 value={description}
@@ -397,7 +405,7 @@ export default function TasksPage() {
                         </label>
 
                         <div className="task-form-grid">
-                            <label>
+                            <label className="task-form-field">
                                 Status
                                 <select
                                     value={status}
@@ -410,8 +418,8 @@ export default function TasksPage() {
                                     <option value="DONE">Done</option>
                                 </select>
                             </label>
-                            
-                            <label>
+
+                            <label className="task-form-field">
                                 Priority
                                 <select
                                     value={priority}
@@ -426,18 +434,20 @@ export default function TasksPage() {
                             </label>
                         </div>
 
-                        <label htmlFor="task-due-date">Due Date</label>
-                        <DatePicker
-                            id="task-due-date"
-                            value={dueDate}
-                            onChange={setDueDate}
-                            placeholder="Pick a due date"
-                        />
+                        <div className="task-form-field">
+                            <label htmlFor="task-due-date">Due Date</label>
+                            <DatePicker
+                                id="task-due-date"
+                                value={dueDate}
+                                onChange={setDueDate}
+                                placeholder="Pick a due date"
+                            />
+                        </div>
 
-                        <div className="task-form-actions">
+                        <div className="form-actions">
                             <button
                                 type="button"
-                                className="secondary-button"
+                                className="action-button action-button--secondary"
                                 onClick={resetForm}
                                 disabled={isSaving}
                             >
@@ -446,7 +456,7 @@ export default function TasksPage() {
 
                             <button
                                 type="submit"
-                                className="primary-button"
+                                className="action-button action-button--primary"
                                 disabled={isSaving}
                             >
                                 {isSaving
@@ -457,7 +467,47 @@ export default function TasksPage() {
                             </button>
                         </div>
                     </form>
-                )}
+                </Modal>
+
+                <Modal
+                    isOpen={taskToDelete !== null}
+                    onClose={closeDeleteModal}
+                    title="Delete Task"
+                    size="small"
+                    isDismissible={deletingTaskId === null}
+                >
+                    {taskToDelete && (
+                        <div className="modal-form">
+                            <p>
+                                Are you sure you want to delete{' '}
+                                <strong>{taskToDelete.title}</strong>?
+                                This action cannot be undone.
+                            </p>
+
+                            <div className="form-actions">
+                                <button
+                                    type="button"
+                                    className="action-button action-button--secondary"
+                                    onClick={closeDeleteModal}
+                                    disabled={deletingTaskId !== null}
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    className="action-button action-button--delete"
+                                    onClick={() => void handleDelete(taskToDelete)}
+                                    disabled={deletingTaskId !== null}
+                                >
+                                    {deletingTaskId === taskToDelete.id
+                                        ? 'Deleting...'
+                                        : 'Delete Task'}
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </Modal>
 
                 <section className="section-block" aria-label="Task-list">
                     <div className="section-heading">
@@ -491,7 +541,7 @@ export default function TasksPage() {
                                 >
                                     <option value="ALL">All Statuses</option>
                                     <option value="Pending">Pending</option>
-                                    <option value="IN_PORGRESS">In Progress</option>
+                                    <option value="IN_PROGRESS">In Progress</option>
                                     <option value="DONE">Done</option>
                                 </select>
                             </label>
@@ -593,7 +643,11 @@ export default function TasksPage() {
                                     <button
                                         type="button"
                                         className="action-button action-button--delete"
-                                        onClick={() => void handleDelete(task)}
+                                        onClick={() =>{
+                                            setError(null)
+                                            setSuccess(null)
+                                            setTaskToDelete(task)
+                                        }}
                                         disabled={isSaving || deletingTaskId !== null}
                                     >
                                         {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
