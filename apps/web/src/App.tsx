@@ -17,6 +17,7 @@ import {
   Clock3
 } from "lucide-react"
 import "./App.css"
+import Modal from './components/Modal'
 
 type HealthResponse = {
   status: string;
@@ -75,6 +76,34 @@ function formatDueDate(dueDate: string | null): string {
     day: "numeric",
     month: "short",
   }).format(new Date(dueDate));
+}
+
+function toLocalDateISO(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0")
+
+  return `${year}-${month}-${day}`;
+}
+
+function getWeekStart(date: Date): Date {
+  const start = new Date(date);
+  const day = start.getDay();
+
+  const daysSinceMonday = (day + 6) % 7;
+
+  start.setDate(start.getDate() - daysSinceMonday);
+  start.setHours(0, 0, 0, 0);
+
+  return start;
+}
+
+function getWeekEnd(date: Date): Date {
+  const end = getWeekStart(date);
+  end.setDate(end.getDate() + 6);
+  end.setHours(23, 59, 59, 999);
+
+  return end;
 }
 
 function App() {
@@ -425,8 +454,32 @@ function App() {
     }
   }
 
-  const filteredTasks =
-    filter === "All" ? tasks : tasks.filter((task) => task.status === filter);
+  const today = new Date();
+  const weekStart = getWeekStart(today);
+  const weekEnd = getWeekEnd(today);
+
+  const weekStartISO = toLocalDateISO(weekStart);
+  const weekEndISO = toLocalDateISO(weekEnd);
+
+  const weeklyTasks = tasks
+    .filter(
+      (task) => 
+        task.dueDateISO !== "" &&
+        task.dueDateISO >= weekStartISO &&
+        task.dueDateISO <= weekEndISO,
+    )
+    .sort((a, b) => {
+      if (a.dueDateISO !== b.dueDateISO) {
+        return a.dueDateISO.localeCompare(b.title);
+      }
+
+      return a.title.localeCompare(b.title)
+    });
+  
+  const filteredTasks = 
+    filter === 'All'
+      ? weeklyTasks
+      : weeklyTasks.filter((task) => task.status === filter)
 
   const completedTasks = tasks.filter((task) => task.status === "Done").length;
 
@@ -525,51 +578,16 @@ function App() {
           </article>
         </section>
 
-        <section className="section-block" id="proyectos">
-          <div className="section-heading">
-            <div>
-              <h2>Your Projects</h2>
-              <p className="muted">A look at what you have underway.</p>
-            </div>
-            <span className="section-count">{projects.length} projects</span>
-          </div>
-
-          <div className="projects-grid">
-            {projects.map((project) => (
-              <article className="project-card" key={project.id}>
-                <div className={`project-symbol ${project.color}`}>
-                  {project.name.charAt(0)}
-                </div>
-                <h3>{project.name}</h3>
-                <p className="project-description">{project.description}</p>
-                <div className="progress-label">
-                  <span>Progress</span>
-                  <strong>{project.progress}%</strong>
-                </div>
-                <div
-                  className="progress-track"
-                  role="progressbar"
-                  aria-label={`Progress for ${project.name}`}
-                  aria-valuenow={project.progress}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className={`progress-fill ${project.color}`}
-                    style={{ width: `${project.progress}%` }}
-                  />
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-
         <section className="section-block tasks-section" id="tareas">
           <div className="section-heading">
             <div>
-              <h2>Recent tasks</h2>
-              <p className="muted">Keep up the pace and keep moving forward.</p>
+              <h2>This Week's Tasks</h2>
+              <p className="muted">
+                Your tasks from Monday, {formatDueDate(weekStartISO)} to Sunday, {" "}
+                {formatDueDate(weekEndISO)}.
+              </p>
             </div>
+
             <button
               type="button"
               className="primary-button"
@@ -578,129 +596,140 @@ function App() {
                 setSelectedProjectId(
                   (current) => current || projects[0]?.id || "",
                 );
-                setShowCreateForm((current) => !current);
+                setShowCreateForm(true);
               }}
               disabled={projects.length === 0}
             >
               + New Task
             </button>
           </div>
-          {showCreateForm && (
-            <form className="task-form" onSubmit={handleCreateTask}>
-              <h3>Create Task</h3>
 
-              <label>
-                Project
-                <select
-                  value={selectedProjectId}
-                  onChange={(event) => setSelectedProjectId(event.target.value)}
-                  required
-                >
-                  <option value="">Select a project</option>
-                  {projects.map((project) => (
-                    <option key={project.id} value={project.id}>
-                      {project.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+          <Modal
+            isOpen={showCreateForm}
+            onClose={() => setShowCreateForm(false)}
+            title="Create task"
+            size="large"
+            isDismissible={!creatingTask}
+          >
+            {showCreateForm && (
+              <form
+                className="task-form task-form--modal"
+                onSubmit={handleCreateTask}>
 
-              <label>
-                Title
-                <input
-                  value={newTaskTitle}
-                  onChange={(event) => setNewTaskTitle(event.target.value)}
-                  maxLength={200}
-                  required
-                  placeholder="e.g. Implement login"
-                />
-              </label>
-
-              <label>
-                Description
-                <textarea
-                  value={newTaskDescription}
-                  onChange={(event) =>
-                    setNewTaskDescription(event.target.value)
-                  }
-                  maxLength={2000}
-                  rows={3}
-                  placeholder="Describe the task..."
-                />
-              </label>
-
-              <div className="task-form-grid">
                 <label>
-                  Status
+                  Project
                   <select
-                    value={newTaskStatus}
-                    onChange={(event) =>
-                      setNewTaskStatus(
-                        event.target.value as CreateTaskInput["status"],
-                      )
-                    }
+                    value={selectedProjectId}
+                    onChange={(event) => setSelectedProjectId(event.target.value)}
+                    required
                   >
-                    <option value="TODO">Pending</option>
-                    <option value="IN_PROGRESS">In Progress</option>
-                    <option value="DONE">Done</option>
+                    <option value="">Select a project</option>
+                    {projects.map((project) => (
+                      <option key={project.id} value={project.id}>
+                        {project.name}
+                      </option>
+                    ))}
                   </select>
                 </label>
 
                 <label>
-                  Priority
-                  <select
-                    value={newTaskPriority}
-                    onChange={(event) =>
-                      setNewTaskPriority(
-                        event.target.value as CreateTaskInput["priority"],
-                      )
-                    }
-                  >
-                    <option value="LOW">Low</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HIGH">High</option>
-                  </select>
+                  Title
+                  <input
+                    value={newTaskTitle}
+                    onChange={(event) => setNewTaskTitle(event.target.value)}
+                    maxLength={200}
+                    required
+                    placeholder="e.g. Implement login"
+                  />
                 </label>
-              </div>
 
-              <label>
-                Due Date
-                <input
-                  type="date"
-                  value={newTaskDueDate}
-                  onChange={(event) => setNewTaskDueDate(event.target.value)}
-                />
-              </label>
+                <label>
+                  Description
+                  <textarea
+                    value={newTaskDescription}
+                    onChange={(event) =>
+                      setNewTaskDescription(event.target.value)
+                    }
+                    maxLength={2000}
+                    rows={3}
+                    placeholder="Describe the task..."
+                  />
+                </label>
 
-              {createTaskError && (
-                <p className="form-error" role="alert">
-                  {createTaskError}
-                </p>
-              )}
+                <div className="task-form-grid">
+                  <label>
+                    Status
+                    <select
+                      value={newTaskStatus}
+                      onChange={(event) =>
+                        setNewTaskStatus(
+                          event.target.value as CreateTaskInput["status"],
+                        )
+                      }
+                    >
+                      <option value="TODO">Pending</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="DONE">Done</option>
+                    </select>
+                  </label>
 
-              <div className="task-form-actions">
-                <button
-                  type="button"
-                  className="secondary-button"
-                  onClick={() => {
-                    setShowCreateForm(false);
-                    setCreateTaskError(null);
-                  }}
-                  disabled={creatingTask}
-                >
-                  Cancel
-                </button>
+                  <label>
+                    Priority
+                    <select
+                      value={newTaskPriority}
+                      onChange={(event) =>
+                        setNewTaskPriority(
+                          event.target.value as CreateTaskInput["priority"],
+                        )
+                      }
+                    >
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High</option>
+                    </select>
+                  </label>
+                </div>
 
-                <button
-                  type="submit"
-                  className="primary-button"
-                  disabled={creatingTask || projects.length === 0}
-                >
-                  {creatingTask ? "Creating..." : "Create Task"}
-                </button>
-              </div>
-            </form>
-          )}
+                <label>
+                  Due Date
+                  <input
+                    type="date"
+                    value={newTaskDueDate}
+                    onChange={(event) => setNewTaskDueDate(event.target.value)}
+                  />
+                </label>
+
+                {createTaskError && (
+                  <p className="form-error" role="alert">
+                    {createTaskError}
+                  </p>
+                )}
+
+                <div className="task-form-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => {
+                      setShowCreateForm(false);
+                      setCreateTaskError(null);
+                    }}
+                    disabled={creatingTask}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="primary-button"
+                    disabled={creatingTask || projects.length === 0}
+                  >
+                    {creatingTask ? "Creating..." : "Create Task"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </Modal>
+          
           <div className="task-filters" aria-label="Filter tasks">
             {(["All", "Pending", "In Progress", "Done"] as Filter[]).map(
               (option) => (

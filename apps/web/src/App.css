@@ -1495,3 +1495,13 @@ h1 {
   gap: 12px;
   margin-top: 4px;
 }
+
+/* Task creation form inside the reusable modal */
+.task-form--modal {
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
