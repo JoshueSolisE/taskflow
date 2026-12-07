@@ -18,6 +18,7 @@ import {
 } from "lucide-react"
 import "./App.css"
 import Modal from './components/Modal'
+import Calendar from './components/Calendar/Calendar'
 
 type HealthResponse = {
   status: string;
@@ -470,7 +471,7 @@ function App() {
     )
     .sort((a, b) => {
       if (a.dueDateISO !== b.dueDateISO) {
-        return a.dueDateISO.localeCompare(b.title);
+        return a.dueDateISO.localeCompare(b.dueDateISO);
       }
 
       return a.title.localeCompare(b.title)
@@ -576,6 +577,20 @@ function App() {
             <strong className="stat-number">{completedTasks}</strong>
             <span className="stat-caption">Work completed</span>
           </article>
+        </section>
+
+        <section className="section-block tasks-section" id="tasks">
+            <Calendar
+              tasks={tasks}
+              onCreateTask={(dateISO) => {
+                setCreateTaskError(null);
+                setSelectedProjectId(
+                  (current) => current || projects[0]?.id || "",
+                );
+                setNewTaskDueDate(dateISO);
+                setShowCreateForm(true);
+              }}
+            />
         </section>
 
         <section className="section-block tasks-section" id="tareas">
