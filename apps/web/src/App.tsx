@@ -10,6 +10,7 @@ import {
 import type { CreateTaskInput, UpdateTaskInput } from "./services/api"
 import type { Project, Task as ApiTask } from "./types/task"
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
   CircleDashed,
@@ -456,6 +457,8 @@ function App() {
   }
 
   const today = new Date();
+  const todayISO = toLocalDateISO(today);
+
   const weekStart = getWeekStart(today);
   const weekEnd = getWeekEnd(today);
 
@@ -464,7 +467,8 @@ function App() {
 
   const weeklyTasks = tasks
     .filter(
-      (task) => 
+      (task) =>
+        task.status !== "Done" &&
         task.dueDateISO !== "" &&
         task.dueDateISO >= weekStartISO &&
         task.dueDateISO <= weekEndISO,
@@ -482,13 +486,24 @@ function App() {
       ? weeklyTasks
       : weeklyTasks.filter((task) => task.status === filter)
 
-  const completedTasks = tasks.filter((task) => task.status === "Done").length;
+  const completedTasks = tasks.filter(
+    (task) => task.status === "Done",
+  ).length;
 
   const inProgressTasks = tasks.filter(
     (task) => task.status === "In Progress",
   ).length;
 
-  const pendingTasks = tasks.filter((task) => task.status === "Pending").length;
+  const pendingTasks = tasks.filter(
+    (task) => task.status === "Pending",
+  ).length;
+
+  const overdueTasks = tasks.filter(
+    (task) =>
+      task.status !== "Done" &&
+      task.dueDateISO !== "" &&
+      task.dueDateISO < todayISO,
+  ).length;
 
   return (
     <main className="main-content" id="inicio">
@@ -577,6 +592,21 @@ function App() {
             <strong className="stat-number">{completedTasks}</strong>
             <span className="stat-caption">Work completed</span>
           </article>
+
+          <article className="stat-card">
+            <div className="stat-heading">
+              <span>Overdue</span>
+              <span className="stat-icon red-icon">
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.8}
+                  aria-hidden="true"
+                />
+              </span>
+            </div>
+            <strong className="stat-number">{overdueTasks}</strong>
+            <span className="stat-caption">Past due date</span>
+          </article>
         </section>
 
         <section className="section-block tasks-section" id="tasks">
@@ -602,21 +632,6 @@ function App() {
                 {formatDueDate(weekEndISO)}.
               </p>
             </div>
-
-            <button
-              type="button"
-              className="primary-button"
-              onClick={() => {
-                setCreateTaskError(null);
-                setSelectedProjectId(
-                  (current) => current || projects[0]?.id || "",
-                );
-                setShowCreateForm(true);
-              }}
-              disabled={projects.length === 0}
-            >
-              + New Task
-            </button>
           </div>
 
           <Modal
