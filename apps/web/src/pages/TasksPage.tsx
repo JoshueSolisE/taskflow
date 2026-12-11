@@ -43,6 +43,22 @@ function formatDate(value: string | null): string {
     }).format(date)
 }
 
+function isTaskOverdue(task: Task): boolean {
+    if (!task.dueDate || task.status === 'DONE') {
+        return false
+    }
+
+    const dueDate = task.dueDate.slice(0, 10)
+    const now = new Date()
+    const today = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+    ].join('-')
+
+    return dueDate < today
+}
+
 async function fetchTasksWithProjects(): Promise<{
     projects: Project[]
     tasks: TaskWithProject[]
@@ -78,11 +94,12 @@ export default function TasksPage() {
     const [error, setError] = useState<string | null>(null)
     const [success, setSuccess] = useState<string | null>(null)
     
-    const [search, setSearch] = useState('')
-    const [statusFilter, setStatusFilter] = useState<StatusFilter | 'ALL'>('ALL')
+    const [statusFilter, setStatusFilter] =
+        useState<StatusFilter>('ALL')
     const [priorityFilter, setPriorityFilter] =
         useState<PriorityFilter>('ALL')
     const [projectFilter, setProjectFilter] = useState('ALL')
+    const [kanbanProjectId, setKanbanProjectId] = useState('')
 
     const [showForm, setShowForm] = useState(false)
     const [editingTask, setEditingTask] = useState<TaskWithProject | null>(null,)
@@ -95,6 +112,7 @@ export default function TasksPage() {
     const [status, setStatus] = useState<TaskStatus>('TODO')
     const [priority, setPriority] = useState<TaskPriority>('MEDIUM')
     const [dueDate, setDueDate] = useState('')
+    const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list')
 
     async function loadTasks(showLoading = true) {
         try {
@@ -128,6 +146,7 @@ export default function TasksPage() {
                 setProjects(data.projects)
                 setTasks(data.tasks)
                 setProjectId(data.projects[0]?.id ?? '')
+                setKanbanProjectId(data.projects[0]?.id ?? '')
             } catch (err: unknown) {
                 if (!active) return
 
@@ -270,16 +289,11 @@ export default function TasksPage() {
     }
 
     const filteredTasks = useMemo(() => {
-        const normalizedSearch = search.trim().toLowerCase()
-
         return tasks
             .filter((task) => {
-                const matchesSearch =
-                    task.title.toLowerCase().includes(normalizedSearch) ||
-                    task.projectName.toLowerCase().includes(normalizedSearch)
-
                 const matchesStatus =
-                    statusFilter === 'ALL' || task.status === statusFilter
+                    statusFilter === 'ALL' ||
+                    task.status === statusFilter
 
                 const matchesPriority =
                     priorityFilter === 'ALL' ||
@@ -289,15 +303,16 @@ export default function TasksPage() {
                     projectFilter === 'ALL' ||
                     task.projectId === projectFilter
 
-                return (
-                    matchesSearch &&
-                    matchesStatus &&
-                    matchesPriority &&
-                    matchesProject
-                )
+                return matchesStatus && matchesPriority && matchesProject
             })
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    }, [tasks, search, statusFilter, priorityFilter, projectFilter])
+    }, [tasks, statusFilter, priorityFilter, projectFilter])
+
+    const kanbanTasks = useMemo(() => {
+        return tasks
+            .filter((task) => task.projectId === kanbanProjectId)
+            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    }, [tasks, kanbanProjectId])
 
     return (
         <main className="main-content">
@@ -345,7 +360,35 @@ export default function TasksPage() {
                         <strong className="stat-number">{tasks.filter((task) => task.status === 'DONE').length}</strong>
                         <span className="stat-caption">Successfully finished</span>
                     </article>
+
+                    <article className="stat-card">
+                        <span className="stat-heading">Overdue</span>
+                        <strong className="stat-number">
+                            {tasks.filter(isTaskOverdue).length}
+                        </strong>
+                        <span className="stat-caption">Past due date</span>
+                    </article>
                 </section>
+
+                <div className="task-view-switch" role="group" aria-label="Task view">
+                    <button
+                        type="button"
+                        className={`task-view-button ${viewMode === 'list' ? 'active' : ''}`}
+                        aria-pressed={viewMode === 'list'}
+                        onClick={() => setViewMode('list')}
+                    >
+                        List
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`task-view-button ${viewMode === 'kanban' ? 'active' : ''}`}
+                        aria-pressed={viewMode === 'kanban'}
+                        onClick={() => setViewMode('kanban')}
+                    >
+                        Kanban
+                    </button>
+                </div>
 
                 {error && <p className="form-error" role="alert">{error}</p>}
                 {success && <p role="status">{success}</p>}
@@ -509,155 +552,271 @@ export default function TasksPage() {
                     )}
                 </Modal>
 
-                <section className="section-block" aria-label="Task-list">
-                    <div className="section-heading">
-                        <div>
-                            <h2>All Tasks</h2>
-                            <p className="muted">
-                                {filteredTasks.length} of {tasks.length} tasks
-                            </p>
-                        </div>
-                    </div>
+                <section className="section-block" aria-label="Task views">
+                    {viewMode === 'list' ? (
+                        <>
+                            <div className="section-heading">
+                                <div>
+                                    <h2>All Tasks</h2>
+                                    <p className="muted">
+                                        {filteredTasks.length} of {tasks.length} tasks
+                                    </p>
+                                </div>
+                            </div>
 
-                    <div className="task-form task-filters-panel">
-                        <label>
-                            Search
-                            <input
-                                type="search"
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Search tasks or projects..."
-                            />
-                        </label>
+                            <div className="task-compact-filters">
+                                <label>
+                                    Project
+                                    <select
+                                        value={projectFilter}
+                                        onChange={(event) => setProjectFilter(event.target.value)}
+                                    >
+                                        <option value="ALL">All projects</option>
+                                        {projects.map((project) => (
+                                            <option key={project.id} value={project.id}>
+                                                {project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
 
-                        <div className="task-form-grid">
-                            <label>
-                                Status
-                                <select
-                                    value={statusFilter}
-                                    onChange={(event) =>
-                                        setStatusFilter(event.target.value as StatusFilter)
-                                    }
+                                <label>
+                                    Status
+                                    <select
+                                        value={statusFilter}
+                                        onChange={(event) =>
+                                            setStatusFilter(event.target.value as StatusFilter)
+                                        }
+                                    >
+                                        <option value="ALL">All statuses</option>
+                                        <option value="TODO">Pending</option>
+                                        <option value="IN_PROGRESS">In Progress</option>
+                                        <option value="DONE">Completed</option>
+                                    </select>
+                                </label>
+
+                                <label>
+                                    Priority
+                                    <select
+                                        value={priorityFilter}
+                                        onChange={(event) =>
+                                            setPriorityFilter(event.target.value as PriorityFilter)
+                                        }
+                                    >
+                                        <option value="ALL">All priorities</option>
+                                        <option value="HIGH">High</option>
+                                        <option value="MEDIUM">Medium</option>
+                                        <option value="LOW">Low</option>
+                                    </select>
+                                </label>
+
+                                <button
+                                    type="button"
+                                    className="secondary-button"
+                                    onClick={() => {
+                                        setProjectFilter('ALL')
+                                        setStatusFilter('ALL')
+                                        setPriorityFilter('ALL')
+                                    }}
                                 >
-                                    <option value="ALL">All Statuses</option>
-                                    <option value="Pending">Pending</option>
-                                    <option value="IN_PROGRESS">In Progress</option>
-                                    <option value="DONE">Done</option>
-                                </select>
-                            </label>
+                                    Reset
+                                </button>
+                            </div>
 
-                            <label>
-                                Priority
-                                <select
-                                    value={priorityFilter}
-                                    onChange={(event) =>
-                                        setPriorityFilter(event.target.value as PriorityFilter)
-                                    }
-                                >
-                                    <option value="ALL">All priorities</option>
-                                    <option value="HIGH">High</option>
-                                    <option value="MEDIUM">Medium</option>
-                                    <option value="LOW">Low</option>
-                                </select>
-                            </label>
-                        </div>
+                            {isLoading && (
+                                <p className="muted" role="status">Loading tasks...</p>
+                            )}
 
-                        <label>
-                            Project
-                            <select
-                                value={projectFilter}
-                                onChange={(event) => setProjectFilter(event.target.value)}
-                            >
-                                <option value="ALL">All projects</option>
-                                {projects.map((project) => (
-                                    <option key={project.id} value={project.id}>
-                                        {project.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </label>
+                            {!isLoading && filteredTasks.length === 0 && (
+                                <p className="empty-state">
+                                    No tasks match your current filters.
+                                </p>
+                            )}
 
-                        <div className="task-form-actions">
-                            <button
-                                type="button"
-                                className="secondary-button"
-                                onClick={() => {
-                                    setSearch('')
-                                    setStatusFilter('ALL')
-                                    setPriorityFilter('ALL')
-                                    setProjectFilter('ALL')
-                                }}
-                            >
-                                Clear Filters
-                            </button>
-                        </div>
-                    </div>
+                            {!isLoading && filteredTasks.length > 0 && (
+                                <div className="task-list">
+                                    {filteredTasks.map((task) => (
+                                        <article className="task-row" key={task.id}>
+                                            <div className="task-info">
+                                                <strong>{task.title}</strong>
+                                                <span>{task.projectName}</span>
+                                                {task.description && (
+                                                    <span>{task.description}</span>
+                                                )}
+                                            </div>
 
-                    {isLoading && (
-                        <p className="muted" role="status">Loading tasks...</p>
-                    )}
+                                            <span
+                                                className={`priority priority-${priorityLabels[task.priority].toLowerCase()}`}
+                                            >
+                                                {priorityLabels[task.priority]}
+                                            </span>
 
-                    {!isLoading && !error && tasks.length === 0 && (
-                        <p className="empty-state">
-                            No tasks match your current filters.
-                        </p>
-                    )}
+                                            <span
+                                                className={`task-status status-${statusLabels[task.status].toLowerCase().replace(' ', '-')}`}
+                                            >
+                                                {statusLabels[task.status]}
+                                            </span>
 
-                    {!isLoading && filteredTasks.length > 0 && (
-                        <div className="task-list">
-                            {filteredTasks.map((task) => (
-                                <article className="task-row" key={task.id}>
-                                    <div className="task-info">
-                                        <strong>{task.title}</strong>
-                                        <span>{task.projectName}</span>
-                                        {task.description && (
-                                            <span>{task.description}</span>
+                                            <span className="task-date">
+                                                {formatDate(task.dueDate)}
+                                            </span>
+
+                                            <button
+                                                type="button"
+                                                className="action-button action-button--edit"
+                                                onClick={() => openEditForm(task)}
+                                                disabled={isSaving || deletingTaskId !== null}
+                                            >
+                                                Edit
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                className="action-button action-button--delete"
+                                                onClick={() => {
+                                                    setError(null)
+                                                    setSuccess(null)
+                                                    setTaskToDelete(task)
+                                                }}
+                                                disabled={isSaving || deletingTaskId !== null}
+                                            >
+                                                Delete
+                                            </button>
+                                        </article>
+                                    ))}
+                                </div>
+                            )}
+                        </>
+                    ) : (
+                        <>
+                            <div className="section-heading kanban-heading">
+                                <div>
+                                    <h2>Project Board</h2>
+                                    <p className="muted">
+                                        Organize tasks by their current status.
+                                    </p>
+                                </div>
+
+                                <label className="kanban-project-select">
+                                    Project
+                                    <select
+                                        value={kanbanProjectId}
+                                        onChange={(event) => setKanbanProjectId(event.target.value)}
+                                        disabled={projects.length === 0}
+                                    >
+                                        {projects.length === 0 && (
+                                            <option value="">No projects available</option>
                                         )}
-                                    </div>
+                                        {projects.map((project) => (
+                                            <option key={project.id} value={project.id}>
+                                                {project.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </label>
+                            </div>
 
-                                    <span
-                                        className={`priority priority-${priorityLabels[task.priority].toLowerCase()}`}
-                                    >
-                                        {priorityLabels[task.priority]}
-                                    </span>
+                            {isLoading && (
+                                <p className="muted" role="status">Loading tasks...</p>
+                            )}
 
-                                    <span
-                                        className={`task-status status-${statusLabels[task.status].toLowerCase().replace(' ', '-')}`}
-                                    >
-                                        {statusLabels[task.status]}
-                                    </span>
+                            {!isLoading && projects.length === 0 && (
+                                <p className="empty-state">
+                                    Create a project before using the Kanban board.
+                                </p>
+                            )}
 
-                                    <span className="task-date">
-                                        {formatDate(task.dueDate)}
-                                    </span>
+                            {!isLoading && projects.length > 0 && (
+                                <div className="kanban-board">
+                                    {([
+                                        { status: 'TODO', title: 'Pending' },
+                                        { status: 'IN_PROGRESS', title: 'In Progress' },
+                                        { status: 'DONE', title: 'Completed' },
+                                    ] as const).map((column) => {
+                                        const columnTasks = kanbanTasks.filter(
+                                            (task) => task.status === column.status,
+                                        )
 
-                                    <button
-                                        type="button"
-                                        className="action-button action-button--edit"
-                                        onClick={() => openEditForm(task)}
-                                        disabled={isSaving || deletingTaskId !== null}
-                                    >
-                                        Edit
-                                    </button>
+                                        return (
+                                            <div
+                                                className="kanban-column"
+                                                key={column.status}
+                                            >
+                                                <div className="kanban-column-heading">
+                                                    <h3>{column.title}</h3>
+                                                    <span>{columnTasks.length}</span>
+                                                </div>
 
-                                    <button
-                                        type="button"
-                                        className="action-button action-button--delete"
-                                        onClick={() =>{
-                                            setError(null)
-                                            setSuccess(null)
-                                            setTaskToDelete(task)
-                                        }}
-                                        disabled={isSaving || deletingTaskId !== null}
-                                    >
-                                        {deletingTaskId === task.id ? 'Deleting...' : 'Delete'}
-                                    </button>
-                                </article>
-                            ))}
-                        </div>
+                                                <div className="kanban-column-content">
+                                                    {columnTasks.length === 0 ? (
+                                                        <p className="kanban-empty">
+                                                            No tasks
+                                                        </p>
+                                                    ) : (
+                                                        columnTasks.map((task) => (
+                                                            <article
+                                                                className="kanban-card"
+                                                                key={task.id}
+                                                            >
+                                                                <div className="kanban-card-top">
+                                                                    <span
+                                                                        className={`priority priority-${priorityLabels[task.priority].toLowerCase()}`}
+                                                                    >
+                                                                        {priorityLabels[task.priority]}
+                                                                    </span>
+
+                                                                    {isTaskOverdue(task) && (
+                                                                        <span className="kanban-overdue">
+                                                                            Overdue
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+
+                                                                <h4>{task.title}</h4>
+
+                                                                {task.description && (
+                                                                    <p>{task.description}</p>
+                                                                )}
+
+                                                                <span className="task-date">
+                                                                    Due: {formatDate(task.dueDate)}
+                                                                </span>
+
+                                                                <div className="kanban-card-actions">
+                                                                    <button
+                                                                        type="button"
+                                                                        className="action-button action-button--edit"
+                                                                        onClick={() => openEditForm(task)}
+                                                                        disabled={isSaving || deletingTaskId !== null}
+                                                                    >
+                                                                        Edit
+                                                                    </button>
+
+                                                                    <button
+                                                                        type="button"
+                                                                        className="action-button action-button--delete"
+                                                                        onClick={() => {
+                                                                            setError(null)
+                                                                            setSuccess(null)
+                                                                            setTaskToDelete(task)
+                                                                        }}
+                                                                        disabled={isSaving || deletingTaskId !== null}
+                                                                    >
+                                                                        Delete
+                                                                    </button>
+                                                                </div>
+                                                            </article>
+                                                        ))
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            )}
+                        </>
                     )}
                 </section>
-
             </div>
         </main>
     )
