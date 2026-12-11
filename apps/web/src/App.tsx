@@ -344,7 +344,7 @@ function App() {
       priority: editTaskPriority,
       dueDate: editTaskDueDate
         ? new Date(`${editTaskDueDate}T12:00:00`).toISOString()
-        : undefined,
+        : null,
     };
 
     try {

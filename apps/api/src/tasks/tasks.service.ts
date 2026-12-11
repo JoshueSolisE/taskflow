@@ -67,7 +67,10 @@ export class TasksService {
                     priority: dto.priority,
                 }),
                 ...(dto.dueDate !== undefined && {
-                    dueDate: new Date(dto.dueDate), 
+                    dueDate:
+                        dto.dueDate === null
+                            ? null
+                            : new Date(dto.dueDate),
                 }),
             },
         });

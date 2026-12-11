@@ -15,7 +15,13 @@ export interface CreateTaskInput {
     priority?: TaskPriority
     dueDate?: string
 }
-export type UpdateTaskInput = Partial<CreateTaskInput>
+
+export type UpdateTaskInput = Omit<
+    Partial<CreateTaskInput>,
+    "dueDate"
+> & {
+    dueDate?: string | null;
+}
 
 const API_BASE_URL = '/api'
 
