@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react"
-import type { FormEvent } from "react"
+import type { DragEvent, FormEvent } from "react"
 import {
     createTask,
     deleteTask,
@@ -113,6 +113,11 @@ export default function TasksPage() {
     const [priority, setPriority] = useState<TaskPriority>('MEDIUM')
     const [dueDate, setDueDate] = useState('')
     const [viewMode, setViewMode] = useState<'list' | 'kanban'>('list')
+    const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null)
+    const [dragOverStatus, setDragOverStatus] = useState<TaskStatus | null>(null)
+    const [updatingTaskIds, setUpdatingTaskIds] = useState<Set<string>>(
+        () => new Set(),
+    )
 
     async function loadTasks(showLoading = true) {
         try {
@@ -286,6 +291,96 @@ export default function TasksPage() {
         if (deletingTaskId !== null) return
 
         setTaskToDelete(null)
+    }
+
+    function handleTaskDragStart(
+        event: DragEvent<HTMLElement>,
+        task: TaskWithProject,
+    ) {
+        if (updatingTaskIds.has(task.id)) {
+            event.preventDefault()
+            return
+        }
+
+        setDraggedTaskId(task.id)
+        event.dataTransfer.effectAllowed = 'move'
+        event.dataTransfer.setData('text/plain', task.id)
+    }
+
+    function handleTaskDragEnd() {
+        setDraggedTaskId(null)
+        setDragOverStatus(null)
+    }
+
+    async function handleTaskDrop(
+        event: DragEvent<HTMLDivElement>,
+        targetStatus: TaskStatus,
+    ) {
+        event.preventDefault()
+        setDragOverStatus(null)
+
+        const taskId = event.dataTransfer.getData('text/plain') || draggedTaskId
+
+        setDraggedTaskId(null)
+
+        if (!taskId) return
+
+        const task = tasks.find((item) => item.id === taskId)
+
+        if (
+            !task ||
+            task.status === targetStatus ||
+            updatingTaskIds.has(task.id)
+        ) {
+            return
+        }
+
+        const previousStatus = task.status
+
+        setUpdatingTaskIds((current) => {
+            const next = new Set(current)
+            next.add(task.id)
+            return next
+        })
+
+        setTasks((current) =>
+            current.map((item) =>
+                item.id === task.id
+                    ? { ...item, status: targetStatus }
+                    : item,
+            ),
+        )
+
+        setError(null)
+        setSuccess(null)
+
+        try {
+            await updateTask(task.id, { status: targetStatus })
+
+            setSuccess(
+                `Task moved to ${statusLabels[targetStatus]}.`,
+            )
+        } catch (err: unknown) {
+            setTasks((current) =>
+                current.map((item) =>
+                    item.id === task.id
+                        ? { ...item, status: previousStatus }
+                        : item,
+                ),
+            )
+
+            setError(
+                err instanceof Error
+                    ? `Could not update task status: ${err.message}`
+                    : 'Could not update the task status.',
+            )
+        } finally {
+            setUpdatingTaskIds((current) => {
+                const next = new Set(current)
+                next.delete(task.id)
+                return next
+            })
+        }
     }
 
     const filteredTasks = useMemo(() => {
@@ -739,8 +834,21 @@ export default function TasksPage() {
 
                                         return (
                                             <div
-                                                className="kanban-column"
+                                                className={`kanban-column ${
+                                                    dragOverStatus === column.status ? 'kanban-column--drag-over' : ''
+                                                }`}
                                                 key={column.status}
+                                                onDragOver={(event) => {
+                                                    event.preventDefault()
+                                                    event.dataTransfer.dropEffect = 'move'
+                                                    setDragOverStatus(column.status)
+                                                }}
+                                                onDragLeave={(event) => {
+                                                    if (!event.currentTarget.contains(event.relatedTarget as Node)) {
+                                                        setDragOverStatus(null)
+                                                    }
+                                                }}
+                                                onDrop={(event) => void handleTaskDrop(event, column.status)}
                                             >
                                                 <div className="kanban-column-heading">
                                                     <h3>{column.title}</h3>
@@ -755,8 +863,13 @@ export default function TasksPage() {
                                                     ) : (
                                                         columnTasks.map((task) => (
                                                             <article
-                                                                className="kanban-card"
+                                                                className={`kanban-card ${
+                                                                    draggedTaskId === task.id ? 'kanban-card--dragging' : ''
+                                                                }`}
                                                                 key={task.id}
+                                                                draggable={!updatingTaskIds.has(task.id)}
+                                                                onDragStart={(event) => handleTaskDragStart(event, task)}
+                                                                onDragEnd={handleTaskDragEnd}
                                                             >
                                                                 <div className="kanban-card-top">
                                                                     <span
@@ -787,7 +900,7 @@ export default function TasksPage() {
                                                                         type="button"
                                                                         className="action-button action-button--edit"
                                                                         onClick={() => openEditForm(task)}
-                                                                        disabled={isSaving || deletingTaskId !== null}
+                                                                        disabled={isSaving || deletingTaskId !== null || updatingTaskIds.has(task.id)}
                                                                     >
                                                                         Edit
                                                                     </button>
@@ -800,7 +913,7 @@ export default function TasksPage() {
                                                                             setSuccess(null)
                                                                             setTaskToDelete(task)
                                                                         }}
-                                                                        disabled={isSaving || deletingTaskId !== null}
+                                                                        disabled={isSaving || deletingTaskId !== null || updatingTaskIds.has(task.id)}
                                                                     >
                                                                         Delete
                                                                     </button>

@@ -2202,3 +2202,28 @@ h1 {
     }
 }
 
+/* Kanban drag and drop */
+.kanban-column {
+    transition:
+        border-color 160ms ease,
+        background-color 160ms ease;
+}
+
+.kanban-column--drag-over {
+    border-color: var(--color-primary);
+    background: var(--color-surface-secondary);
+}
+
+.kanban-card[draggable="true"] {
+    cursor: grab;
+}
+
+.kanban-card--dragging {
+    opacity: 0.45;
+    border-color: var(--color-primary);
+}
+
+.kanban-card[draggable="true"]:active {
+    cursor: grabbing;
+}
+
