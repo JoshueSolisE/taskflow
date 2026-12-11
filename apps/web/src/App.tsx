@@ -611,17 +611,22 @@ function App() {
         </section>
 
         <section className="section-block tasks-section" id="tasks">
-            <Calendar
-              tasks={tasks}
-              onCreateTask={(dateISO) => {
-                setCreateTaskError(null);
-                setSelectedProjectId(
-                  (current) => current || projects[0]?.id || "",
-                );
-                setNewTaskDueDate(dateISO);
-                setShowCreateForm(true);
-              }}
-            />
+          <Calendar
+            tasks={tasks}
+            onSelectTask={(taskId) => {
+              const task = tasks.find((item) => item.id === taskId);
+
+              if (task) {
+                setSelectedTask(task);
+              }
+            }}
+            onCreateTask={(dateISO) => {
+              setCreateTaskError(null);
+              setSelectedProjectId((current) => current || projects[0]?.id || "");
+              setNewTaskDueDate(dateISO);
+              setShowCreateForm(true);
+            }}
+          />
         </section>
 
         <section className="section-block tasks-section" id="tareas">

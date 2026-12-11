@@ -12,6 +12,7 @@ export type CalendarTask = {
 type CalendarProps = {
     tasks: CalendarTask[];
     onCreateTask: (dateISO: string) => void;
+    onSelectTask: (taskId: string) => void;
 };
 
 function toDateISO(date: Date): string {
@@ -42,6 +43,7 @@ function formatSelectedDate(dateISO: string): string {
 export default function Calendar({
     tasks,
     onCreateTask,
+    onSelectTask,
 }: CalendarProps) {
     const todayISO = toDateISO(new Date());
 
@@ -226,7 +228,7 @@ export default function Calendar({
                 ) : (
                     <ul className="calendar-task-list">
                         {selectedTasks.map((task) => (
-                            <li className='calendar-task-item' key={task.id}>
+                            <li className="calendar-task-item" key={task.id}>
                                 <span
                                     className={`calendar-task-status calendar-task-status--${task.status
                                         .toLowerCase()
@@ -234,10 +236,15 @@ export default function Calendar({
                                     aria-hidden="true"
                                 />
 
-                                <div className='calendar-task-details'>
+                                <button
+                                    type="button"
+                                    className="calendar-task-details calendar-task-details-button"
+                                    onClick={() => onSelectTask(task.id)}
+                                    aria-label={`View details for ${task.title}`}
+                                >
                                     <strong>{task.title}</strong>
                                     <span>{task.status}</span>
-                                </div>
+                                </button>
                             </li>
                         ))}
                     </ul>

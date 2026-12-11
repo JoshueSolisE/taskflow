@@ -313,3 +313,27 @@
     flex-wrap: wrap;
   }
 }
+
+.calendar-task-details-button {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-task-details-button strong {
+  transition: color var(--transition-fast);
+}
+
+.calendar-task-details-button:hover strong {
+  color: var(--color-primary);
+}
+
+.calendar-task-details-button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
