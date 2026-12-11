@@ -206,7 +206,7 @@ export default function ProjectDetailsPage() {
                 <header className='project-details-header'>
                     <Link
                         className="project-back-link"
-                        to="/projects"
+                        to="/app/projects"
                     >
                         ← Back to projects
                     </Link>

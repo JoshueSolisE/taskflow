@@ -63,7 +63,7 @@ export default function AppLayout() {
         <div className="app-shell">
             <aside className="sidebar">
                 <div className="workspace-header">
-                    <Link className="brand-link" to="/">
+                    <Link className="brand-link" to="/app">
                         <span className="brand-mark" aria-hidden="true">
                             T
                         </span>
@@ -100,7 +100,7 @@ export default function AppLayout() {
                     aria-label="Navegación principal"
                 >
                     <NavLink
-                        to="/"
+                        to="/app"
                         end
                         className={({ isActive }) =>
                             `nav-item${isActive ? ' active' : ''}`
@@ -116,7 +116,7 @@ export default function AppLayout() {
                     </NavLink>
 
                     <NavLink
-                        to="/projects"
+                        to="/app/projects"
                         className={({ isActive }) =>
                             `nav-item${isActive ? ' active' : ''}`
                         }
@@ -131,7 +131,7 @@ export default function AppLayout() {
                     </NavLink>
 
                     <NavLink
-                        to="/tasks"
+                        to="/app/tasks"
                         end
                         className={({ isActive }) =>
                             `nav-item${isActive ? ' active' : ''}`

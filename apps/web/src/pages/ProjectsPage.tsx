@@ -379,7 +379,7 @@ export default function ProjectsPages() {
 
                                         <div className="project-card-actions">
                                             <Link
-                                                to={`/projects/${project.id}`}
+                                                to={`/app/projects/${project.id}`}
                                             >
                                                 View project
                                             </Link>
