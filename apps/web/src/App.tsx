@@ -142,6 +142,7 @@ function App() {
   const [deletingTaskError, setDeletingTaskError] = useState<string | null>(
     null,
   );
+  const [selectedTask, setSelectedTask] = useState<DashboardTask | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -759,8 +760,201 @@ function App() {
               </form>
             )}
           </Modal>
-          
+
+          <Modal
+            isOpen={selectedTask !== null}
+            onClose={() => setSelectedTask(null)}
+            title="Task details"
+            size="medium"
+          >
+            {selectedTask && (
+              <div className="task-details">
+                <div className="task-details-header">
+                  <h3>{selectedTask.title}</h3>
+
+                  <span
+                    className={`task-status status-${selectedTask.status
+                      .toLowerCase()
+                      .replace(" ", "-")}`}
+                  >
+                    {selectedTask.status}
+                  </span>
+                </div>
+
+                <div className="task-details-field">
+                  <span>Project</span>
+                  <p>{selectedTask.project}</p>
+                </div>
+
+                <div className="task-details-field">
+                  <span>Description</span>
+                  <p>
+                    {selectedTask.description.trim() ||
+                      "No description provided."}
+                  </p>
+                </div>
+
+                <div className="task-details-grid">
+                  <div className="task-details-field">
+                    <span>Priority</span>
+                    <p>{selectedTask.priority}</p>
+                  </div>
+
+                  <div className="task-details-field">
+                    <span>Due date</span>
+                    <p>
+                      {selectedTask.dueDateISO
+                        ? selectedTask.dueDate
+                        : "No due date"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="task-form-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => setSelectedTask(null)}
+                  >
+                    Close
+                  </button>
+
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      startEditingTask(selectedTask);
+                      setSelectedTask(null);
+                    }}
+                    disabled={updatingTask}
+                  >
+                    Edit task
+                  </button>
+                </div>
+              </div>
+            )}
+
+          </Modal>
+
+          <Modal
+            isOpen={editingTaskId !== null}
+            onClose={() => {
+              if (!updatingTask) {
+                setEditingTaskId(null);
+                setUpdateTaskError(null);
+              }
+            }}
+            title="Edit task"
+            size="medium"
+            isDismissible={!updatingTask}
+          >
+            {editingTaskId !== null && (
+              <form
+                className="task-form task-form--modal"
+                onSubmit={handleUpdateTask}
+              >
+                <label>
+                  Title
+                  <input
+                    value={editTaskTitle}
+                    onChange={(event) =>
+                      setEditTaskTitle(event.target.value)
+                    }
+                    maxLength={200}
+                    required
+                  />
+                </label>
+
+                <label>
+                  Description
+                  <textarea
+                    value={editTaskDescription}
+                    onChange={(event) =>
+                      setEditTaskDescription(event.target.value)
+                    }
+                    maxLength={2000}
+                    rows={3}
+                  />
+                </label>
+
+                <div className="task-form-grid">
+                  <label>
+                    Status
+                    <select
+                      value={editTaskStatus}
+                      onChange={(event) =>
+                        setEditTaskStatus(
+                          event.target.value as CreateTaskInput["status"],
+                        )
+                      }
+                    >
+                      <option value="TODO">Pending</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="DONE">Done</option>
+                    </select>
+                  </label>
+
+                  <label>
+                    Priority
+                    <select
+                      value={editTaskPriority}
+                      onChange={(event) =>
+                        setEditTaskPriority(
+                          event.target.value as CreateTaskInput["priority"],
+                        )
+                      }
+                    >
+                      <option value="LOW">Low</option>
+                      <option value="MEDIUM">Medium</option>
+                      <option value="HIGH">High</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label>
+                  Due Date
+                  <input
+                    type="date"
+                    value={editTaskDueDate}
+                    onChange={(event) =>
+                      setEditTaskDueDate(event.target.value)
+                    }
+                  />
+                </label>
+
+                {updateTaskError && (
+                  <p className="form-error" role="alert">
+                    {updateTaskError}
+                  </p>
+                )}
+
+                <div className="task-form-actions">
+                  <button
+                    type="button"
+                    className="secondary-button"
+                    onClick={() => {
+                      setEditingTaskId(null);
+                      setUpdateTaskError(null);
+                    }}
+                    disabled={updatingTask}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="primary-button"
+                    disabled={updatingTask}
+                  >
+                    {updatingTask ? "Saving..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            )}
+          </Modal>
+
           <div className="task-filters" aria-label="Filter tasks">
+
             {(["All", "Pending", "In Progress", "Done"] as Filter[]).map(
               (option) => (
                 <button
@@ -820,11 +1014,12 @@ function App() {
                   <span className="task-date">{task.dueDate}</span>
                   <button
                     type="button"
-                    className="action-button action-button--edit"
-                    onClick={() => startEditingTask(task)}
-                    disabled={updatingTask}
+                    className="task-details-button"
+                    onClick={() => setSelectedTask(task)}
+                    aria-label={`View details for ${task.title}`}
+                    title="View task details"
                   >
-                    Edit
+                    ›
                   </button>
                   <button
                     type="button"
@@ -835,108 +1030,6 @@ function App() {
                     {deletingTaskId === task.id ? "Deleting..." : "Delete"}
                   </button>
                 </article>
-                {editingTaskId === task.id && (
-                  <form className="task-form" onSubmit={handleUpdateTask}>
-                    <h3>Edit Task</h3>
-
-                    <label>
-                      Title
-                      <input
-                        value={editTaskTitle}
-                        onChange={(event) =>
-                          setEditTaskTitle(event.target.value)
-                        }
-                        maxLength={200}
-                        required
-                      />
-                    </label>
-
-                    <label>
-                      Description
-                      <textarea
-                        value={editTaskDescription}
-                        onChange={(event) =>
-                          setEditTaskDescription(event.target.value)
-                        }
-                        maxLength={2000}
-                        rows={3}
-                      />
-                    </label>
-
-                    <div className="task-form-grid">
-                      <label>
-                        Status
-                        <select
-                          value={editTaskStatus}
-                          onChange={(event) =>
-                            setEditTaskStatus(
-                              event.target.value as CreateTaskInput["status"],
-                            )
-                          }
-                        >
-                          <option value="TODO">Pending</option>
-                          <option value="IN_PROGRESS">In Progress</option>
-                          <option value="DONE">Done</option>
-                        </select>
-                      </label>
-
-                      <label>
-                        Priority
-                        <select
-                          value={editTaskPriority}
-                          onChange={(event) =>
-                            setEditTaskPriority(
-                              event.target.value as CreateTaskInput["priority"],
-                            )
-                          }
-                        >
-                          <option value="LOW">Low</option>
-                          <option value="MEDIUM">Medium</option>
-                          <option value="HIGH">High</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    <label>
-                      Due Date
-                      <input
-                        type="date"
-                        value={editTaskDueDate}
-                        onChange={(event) =>
-                          setEditTaskDueDate(event.target.value)
-                        }
-                      />
-                    </label>
-
-                    {updateTaskError && (
-                      <p className="form-error" role="alert">
-                        {updateTaskError}
-                      </p>
-                    )}
-
-                    <div className="task-form-actions">
-                      <button
-                        type="button"
-                        className="secondary-button"
-                        onClick={() => {
-                          setEditingTaskId(null);
-                          setUpdateTaskError(null);
-                        }}
-                        disabled={updatingTask}
-                      >
-                        Cancel
-                      </button>
-
-                      <button
-                        type="submit"
-                        className="primary-button"
-                        disabled={updatingTask}
-                      >
-                        {updatingTask ? "Saving..." : "Save Changes"}
-                      </button>
-                    </div>
-                  </form>
-                )}
               </Fragment>
             ))}
 
