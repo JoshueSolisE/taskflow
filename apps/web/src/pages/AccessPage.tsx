@@ -1,7 +1,6 @@
-
 import { useEffect, useState, type FormEvent } from 'react'
 import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff } from 'lucide-react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../contexts/useAuth'
 import { supabase } from '../lib/supabase'
 import './AccessPage.css'
@@ -15,6 +14,15 @@ export default function AccessPage({ mode }: AccessPageProps) {
     const navigate = useNavigate()
     const { user, isLoading: isAuthLoading } = useAuth()
 
+    const location = useLocation()
+
+    const from = (
+        location.state as { from?: { pathname?: string } } | null
+    )?.from?.pathname
+
+    const redirectTo =
+        from?.startsWith('/app') ? from : '/app'
+
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
@@ -25,9 +33,11 @@ export default function AccessPage({ mode }: AccessPageProps) {
 
     useEffect(() => {
         if (!isAuthLoading && user) {
-            navigate('/app', { replace: true })
+            navigate(isLogin ? redirectTo : '/app', {
+                replace: true,
+            })
         }
-    }, [isAuthLoading, user, navigate])
+    }, [isAuthLoading, user, navigate, isLogin, redirectTo])
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
@@ -67,7 +77,7 @@ export default function AccessPage({ mode }: AccessPageProps) {
 
                 if (error) throw error
 
-                navigate('/app', { replace: true })
+                navigate(redirectTo, { replace: true })
                 return
             }
 
