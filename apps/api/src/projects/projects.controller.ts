@@ -11,7 +11,10 @@ import {
 import { CreateProjectDto } from './dto/create-project.dto.js';
 import { UpdateProjectDto } from './dto/update-project.dto.js';
 import { ProjectsService } from './projects.service.js';
+import { UseGuards } from '@nestjs/common';
+import { SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 
+@UseGuards(SupabaseAuthGuard)
 @Controller('api/projects')
 export class ProjectsController {
     constructor(private readonly projectsService: ProjectsService) {}

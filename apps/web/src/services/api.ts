@@ -1,5 +1,6 @@
 import type { Project, Task } from '../types/task'
 import type { TaskPriority, TaskStatus } from '../types/task'
+import { supabase } from '../lib/supabase'
 
 export interface CreateProjectInput {
     name: string
@@ -25,22 +26,48 @@ export type UpdateTaskInput = Omit<
 
 const API_BASE_URL = '/api'
 
+
 async function request<T>(
     url: string,
     options?: RequestInit,
 ): Promise<T> {
-    const response = await fetch(`${API_BASE_URL}${url}`, options)
+    const {
+        data: { session },
+        error: sessionError,
+    } = await supabase.auth.getSession();
 
-    if (!response.ok){
-        throw new Error(`API Error: HTTP ${response.status}`)
+    if (sessionError) {
+        throw new Error('Unable to retrieve authentication session');
+    }
+
+    const headers = new Headers(options?.headers);
+
+    if (session?.access_token) {
+        headers.set(
+            'Authorization',
+            `Bearer ${session.access_token}`,
+        );
+    }
+
+    const response = await fetch(
+        `${API_BASE_URL}${url}`,
+        {
+            ...options,
+            headers,
+        },
+    );
+
+    if (!response.ok) {
+        throw new Error(`API Error: HTTP ${response.status}`);
     }
 
     if (response.status === 204) {
-        return undefined as T
+        return undefined as T;
     }
 
-    return response.json() as Promise<T>
+    return response.json() as Promise<T>;
 }
+
 
 export function getProjects(
     options?: RequestInit,

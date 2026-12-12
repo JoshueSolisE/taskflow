@@ -11,7 +11,10 @@ import {
 import { CreateTaskDto } from './dto/create-task.dto.js';
 import { UpdateTaskDto } from './dto/update-task.dto.js';
 import { TasksService } from './tasks.service.js';
+import {  UseGuards } from '@nestjs/common';
+import {  SupabaseAuthGuard } from '../auth/supabase-auth.guard.js';
 
+@UseGuards(SupabaseAuthGuard)
 @Controller()
 export class TasksController {
     constructor(private readonly tasksService: TasksService) {}
