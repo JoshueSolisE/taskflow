@@ -508,13 +508,6 @@ function App() {
 
   return (
     <main className="main-content" id="inicio">
-      <header className="topbar">
-        <span className="breadcrumb">Personal Space / Dashboard</span>
-        <span className="user-avatar" aria-label="User profile">
-          U
-        </span>
-      </header>
-
       <div className="page-content">
         <section className="welcome-section">
           <div>
