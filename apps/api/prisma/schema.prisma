@@ -28,12 +28,15 @@ model Project {
   id          String   @id @default(uuid()) @db.Uuid
   name        String   @db.VarChar(120)
   description String?  @db.Text
+  userId      String  @db.Uuid
   createdAt   DateTime @default(now()) @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @db.Timestamptz(6)
 
+  user  Profile @relation(fields: [userId], references: [id], onDelete: Cascade)
   tasks Task[]
 
   @@index([createdAt])
+  @@index([userId])
   @@map("Projects")
 }
 
@@ -55,4 +58,16 @@ model Task {
   @@index([createdAt])
   @@index([dueDate])
   @@map("tasks")
+}
+
+model Profile {
+  id          String   @id @db.Uuid
+  displayName String?  @db.VarChar(100)
+  avatarUrl   String?  @db.Text
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  projects Project[]
+
+  @@map("profiles")
 }

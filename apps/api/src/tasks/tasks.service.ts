@@ -1,3 +1,4 @@
+
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateTaskDto } from './dto/create-task.dto.js';
@@ -7,9 +8,12 @@ import { UpdateTaskDto } from './dto/update-task.dto.js';
 export class TasksService {
     constructor(private readonly prisma: PrismaService) {}
 
-    async findByProject(projectId: string) {
-        const project = await this.prisma.project.findUnique({
-            where: { id: projectId },
+    async findByProject(projectId: string, userId: string) {
+        const project = await this.prisma.project.findFirst({
+            where: {
+                id: projectId,
+                userId,
+            },
             select: { id: true },
         });
 
@@ -23,13 +27,20 @@ export class TasksService {
         });
     }
 
-    async create(projectId: string, dto: CreateTaskDto) {
-        const project = await this.prisma.project.findUnique({
-            where: { id: projectId },
+    async create(
+        projectId: string,
+        dto: CreateTaskDto,
+        userId: string,
+    ) {
+        const project = await this.prisma.project.findFirst({
+            where: {
+                id: projectId,
+                userId,
+            },
             select: { id: true },
         });
 
-        if ( !project ) {
+        if (!project) {
             throw new NotFoundException('Project Not Found');
         }
 
@@ -39,15 +50,24 @@ export class TasksService {
                 description: dto.description,
                 status: dto.status,
                 priority: dto.priority,
-                dueDate: dto.dueDate ? new Date(dto.dueDate) : undefined,
+                dueDate: dto.dueDate
+                    ? new Date(dto.dueDate)
+                    : undefined,
                 projectId,
             },
         });
     }
 
-    async update(taskId: string, dto: UpdateTaskDto) {
-        const task = await this.prisma.task.findUnique({
-            where: { id: taskId },
+    async update(
+        taskId: string,
+        dto: UpdateTaskDto,
+        userId: string,
+    ) {
+        const task = await this.prisma.task.findFirst({
+            where: {
+                id: taskId,
+                project: { userId },
+            },
             select: { id: true },
         });
 
@@ -58,11 +78,15 @@ export class TasksService {
         return this.prisma.task.update({
             where: { id: taskId },
             data: {
-                ...(dto.title !== undefined && { title: dto.title }),
+                ...(dto.title !== undefined && {
+                    title: dto.title,
+                }),
                 ...(dto.description !== undefined && {
                     description: dto.description,
                 }),
-                ...(dto.status !== undefined && { status: dto.status }),
+                ...(dto.status !== undefined && {
+                    status: dto.status,
+                }),
                 ...(dto.priority !== undefined && {
                     priority: dto.priority,
                 }),
@@ -76,9 +100,12 @@ export class TasksService {
         });
     }
 
-    async remove(taskId: string) {
-        const task = await this.prisma.task.findUnique({
-            where: { id: taskId },
+    async remove(taskId: string, userId: string) {
+        const task = await this.prisma.task.findFirst({
+            where: {
+                id: taskId,
+                project: { userId },
+            },
             select: { id: true },
         });
 
@@ -88,11 +115,11 @@ export class TasksService {
 
         await this.prisma.task.delete({
             where: { id: taskId },
-        })
+        });
 
         return {
             id: taskId,
             deleted: true,
-        }
+        };
     }
 }

@@ -51,3 +51,8 @@ export type Project = Prisma.ProjectModel
  * 
  */
 export type Task = Prisma.TaskModel
+/**
+ * Model Profile
+ * 
+ */
+export type Profile = Prisma.ProfileModel

@@ -1,4 +1,5 @@
-import { 
+
+import {
     ConflictException,
     Injectable,
     NotFoundException,
@@ -11,56 +12,73 @@ import { UpdateProjectDto } from './dto/update-project.dto.js';
 export class ProjectsService {
     constructor(private readonly prisma: PrismaService) {}
 
-    findAll() {
+    findAll(userId: string) {
         return this.prisma.project.findMany({
+            where: { userId },
             orderBy: {
                 createdAt: 'desc',
             },
         });
     }
 
-    async findOne(id: string) {
-        const project = await this.prisma.project.findUnique({
-            where: { id },
+    async findOne(id: string, userId: string) {
+        const project = await this.prisma.project.findFirst({
+            where: {
+                id,
+                userId,
+            },
         });
 
         if (!project) {
-            throw new NotFoundException(`Project with id ${id} not found`);
-        };
+            throw new NotFoundException(
+                `Project with id ${id} not found`,
+            );
+        }
 
         return project;
     }
 
-    create(dto: CreateProjectDto) {
+    create(dto: CreateProjectDto, userId: string) {
         return this.prisma.project.create({
             data: {
                 name: dto.name,
                 description: dto.description,
+                userId,
             },
         });
     }
 
-    async update(id: string, dto: UpdateProjectDto) {
-        await this.findOne(id);
+    async update(
+        id: string,
+        dto: UpdateProjectDto,
+        userId: string,
+    ) {
+        await this.findOne(id, userId);
 
         return this.prisma.project.update({
             where: { id },
-            data: { 
-                ...(dto.name !== undefined && { name: dto.name }),
-                ...(dto.description !== undefined && { description: dto.description }),
+            data: {
+                ...(dto.name !== undefined && {
+                    name: dto.name,
+                }),
+                ...(dto.description !== undefined && {
+                    description: dto.description,
+                }),
             },
         });
     }
 
-    async remove(id: string) {
-        await this.findOne(id);
+    async remove(id: string, userId: string) {
+        await this.findOne(id, userId);
 
         const taskCount = await this.prisma.task.count({
             where: { projectId: id },
         });
 
         if (taskCount > 0) {
-            throw new ConflictException(`The project cannot be deleted because it has ${taskCount} tasks asociated with it.`);
+            throw new ConflictException(
+                `The project cannot be deleted because it has ${taskCount} tasks associated with it.`,
+            );
         }
 
         return this.prisma.project.delete({
