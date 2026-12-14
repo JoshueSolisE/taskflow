@@ -1,6 +1,7 @@
 import type { Project, Task } from '../types/task'
 import type { TaskPriority, TaskStatus } from '../types/task'
 import { supabase } from '../lib/supabase'
+import { apiUrl } from '../lib/api-url'
 
 export interface CreateProjectInput {
     name: string
@@ -23,8 +24,6 @@ export type UpdateTaskInput = Omit<
 > & {
     dueDate?: string | null;
 }
-
-const API_BASE_URL = '/api'
 
 
 async function request<T>(
@@ -50,7 +49,7 @@ async function request<T>(
     }
 
     const response = await fetch(
-        `${API_BASE_URL}${url}`,
+        apiUrl(url),
         {
             ...options,
             headers,

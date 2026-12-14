@@ -24,6 +24,7 @@ import {
 } from 'react-router'
 import { useAuth } from '../contexts/useAuth'
 import '../App.css'
+import { apiUrl } from '../lib/api-url'
 
 type HealthResponse = {
     status: string
@@ -69,7 +70,7 @@ export default function AppLayout() {
 
         async function checkApi() {
             try {
-                const response = await fetch('/api/health', {
+                const response = await fetch(apiUrl('/health'), {
                     signal: controller.signal,
                 })
 
