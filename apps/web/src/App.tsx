@@ -1038,7 +1038,7 @@ function App() {
         </section>
 
         <footer className="page-footer">
-          Building TaskFlow step by step.
+          Building Reson step by step.
           {health && (
             <span>
               {" | "}

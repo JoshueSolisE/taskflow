@@ -1,4 +1,3 @@
-
 import {
     ArrowRight,
     CalendarDays,
@@ -36,9 +35,9 @@ export default function LandingPage() {
     return (
         <main className="landing-page">
             <header className="landing-header">
-                <Link className="landing-brand" to="/" aria-label="TaskFlow home">
-                    <span className="landing-brand-mark">T</span>
-                    <span>TaskFlow</span>
+                <Link className="landing-brand" to="/" aria-label="Reson home">
+                    <span className="landing-brand-mark">R</span>
+                    <span>Reson</span>
                 </Link>
 
                 <nav className="landing-nav" aria-label="Main navigation">
@@ -86,7 +85,7 @@ export default function LandingPage() {
                     </div>
                 </div>
 
-                <div className="landing-preview" aria-label="TaskFlow dashboard preview">
+                <div className="landing-preview" aria-label="Reson dashboard preview">
                     <div className="preview-window">
                         <div className="preview-topbar">
                             <div className="preview-window-dots">
@@ -206,11 +205,11 @@ export default function LandingPage() {
 
             <footer className="landing-footer">
                 <Link className="landing-brand landing-footer-brand" to="/">
-                    <span className="landing-brand-mark">T</span>
-                    <span>TaskFlow</span>
+                    <span className="landing-brand-mark">R</span>
+                    <span>Reson</span>
                 </Link>
                 <span>Organize your work. Keep moving forward.</span>
-                <span>TaskFlow · MVP</span>
+                <span>Reson · MVP</span>
             </footer>
         </main>
     )

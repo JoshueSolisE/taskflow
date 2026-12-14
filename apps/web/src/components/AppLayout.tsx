@@ -269,7 +269,7 @@ export default function AppLayout() {
                         </span>
 
                         <span className="brand-copy">
-                            <span className="brand-name">TaskFlow</span>
+                            <span className="brand-name">Reson</span>
                             <span className="workspace-name">
                                 Personal space
                             </span>
@@ -366,7 +366,7 @@ export default function AppLayout() {
                         {renderAccountMenu(desktopTriggerRef)}
                     </div>
 
-                    <p className="version-label">TaskFlow · MVP v0.1</p>
+                    <p className="version-label">Reson · MVP v0.1</p>
                 </div>
             </aside>
 

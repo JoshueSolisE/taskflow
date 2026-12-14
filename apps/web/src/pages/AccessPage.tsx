@@ -125,9 +125,9 @@ export default function AccessPage({ mode }: AccessPageProps) {
     return (
         <main className="access-page">
             <div className="access-shell">
-                <Link className="access-brand" to="/" aria-label="TaskFlow home">
-                    <span className="access-brand-mark">T</span>
-                    <span>TaskFlow</span>
+                <Link className="access-brand" to="/" aria-label="Reson home">
+                    <span className="access-brand-mark">R</span>
+                    <span>Reson</span>
                 </Link>
 
                 <section className="access-card">
